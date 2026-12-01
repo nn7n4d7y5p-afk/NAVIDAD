@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comida de Navidad 🍽️</title>
+<style>
+:root{--bg:#0f2a1d;--card:#fffaf0;--ink:#2a1d14;--red:#c8312b;--green:#1f6b47;--gold:#e7b84a;--mute:#7a6a5c}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:18px 14px 80px}
+h1{color:#fff;font-size:26px;margin:6px 0 2px;text-align:center}
+h2{color:var(--gold);font-size:18px;margin:16px 2px 8px}
+.sub{color:#cfe3d6;text-align:center;font-size:14px;margin:0 0 16px}
+.count{display:inline-block;background:var(--gold);color:#3a2a00;border-radius:99px;padding:2px 10px;font-weight:700;font-size:13px}
+.box{background:var(--card);border-radius:16px;padding:14px;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+label{font-size:12px;font-weight:700;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+input,textarea{width:100%;font:inherit;font-size:16px;padding:10px 12px;border:2px solid #e6d9c3;border-radius:10px;background:#fff;margin:4px 0 10px;color:var(--ink)}
+input:focus,textarea:focus{outline:none;border-color:var(--green)}
+textarea{resize:vertical;min-height:64px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.chip{border:2px solid #e6d9c3;background:#fff;border-radius:99px;padding:6px 12px;font-size:14px;cursor:pointer;color:var(--ink);font-family:inherit}
+.chip.on{background:var(--green);border-color:var(--green);color:#fff}
+button.add{width:100%;background:var(--red);color:#fff;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:700;cursor:pointer;font-family:inherit}
+button.add:disabled{opacity:.5}
+.filters{display:flex;gap:6px;overflow-x:auto;padding:14px 0 10px;scrollbar-width:none}
+.filters .chip{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.25);white-space:nowrap}
+.filters .chip.on{background:var(--gold);color:#3a2a00;border-color:var(--gold)}
+.idea{background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+.idea .body{flex:1;min-width:0}
+.txt{font-size:16px;margin:0 0 4px;overflow-wrap:anywhere;white-space:pre-wrap}
+.who{font-size:12px;color:var(--mute)}
+.vote{border:2px solid #e6d9c3;background:#fff;border-radius:12px;padding:6px 10px;text-align:center;cursor:pointer;min-width:52px;font-family:inherit;color:var(--ink)}
+.vote.on{background:var(--red);border-color:var(--red);color:#fff}
+.vote b{display:block;font-size:17px}
+.del{background:none;border:0;color:var(--mute);font-size:12px;cursor:pointer;padding:4px 0 0;font-family:inherit;text-decoration:underline}
+.empty,.msg{color:#cfe3d6;text-align:center;padding:24px 10px;font-size:15px}
+.msg.err{color:#ffd0cc}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎄 Comida de Navidad</h1>
+  <p class="sub"><span class="count" id="count">0</span> ideas · añade platos y vota los que más te gusten</p>
+  <div class="box">
+    <label for="name">Tu nombre</label>
+    <input id="name" maxlength="30" placeholder="Ej: Adrián" autocomplete="given-name">
+    <label for="text">Tu idea de comida</label>
+    <textarea id="text" maxlength="300" placeholder="Ej: croquetas caseras, cordero al horno, turrón…"></textarea>
+    <label>Tipo</label>
+    <div class="chips" id="cats"></div>
+    <button class="add" id="addBtn" disabled>➕ Añadir idea</button>
+  </div>
+  <div class="filters" id="filters"></div>
+  <div id="list"><div class="msg">Cargando ideas…</div></div>
+</div>
+
+<script>
+// ⬇️ PEGA AQUÍ la URL de tu Firebase Realtime Database (sin barra final)
+// Ejemplo: "https://comida-navidad-default-rtdb.europe-west1.firebasedatabase.app"
+const DB_URL = "";
+
+const CATS=[["entrante","🥗 Entrantes"],["plato","🍲 Platos"],["postre","🍰 Postres"]];
+const catLabel=Object.fromEntries(CATS);
+const catIdx=k=>{const n=CATS.findIndex(c=>c[0]===k);return n<0?99:n};
+let ideas=[], selCat="entrante", filter="all";
+const $=id=>document.getElementById(id);
+const nameEl=$("name"), textEl=$("text"), addBtn=$("addBtn");
+
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}}
+let myId=ls("nav_uid");
+if(!myId){myId="u"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);ls("nav_uid",myId)}
+nameEl.value=ls("nav_name")||"";
+
+function mkChip(label,on,fn,parent){const b=document.createElement("button");b.type="button";b.className="chip"+(on?" on":"");b.textContent=label;b.onclick=fn;parent.appendChild(b)}
+function renderCats(){const c=$("cats");c.textContent="";CATS.forEach(([k,l])=>mkChip(l,k===selCat,()=>{selCat=k;renderCats()},c))}
+function renderFilters(){
+  const f=$("filters");f.textContent="";
+  mkChip("Todas",filter==="all",()=>{filter="all";renderFilters();renderList()},f);
+  CATS.forEach(([k,l])=>mkChip(l,filter===k,()=>{filter=k;renderFilters();renderList()},f));
+}
+function msg(text,err){const l=$("list");l.textContent="";const d=document.createElement("div");d.className="msg"+(err?" err":"");d.textContent=text;l.appendChild(d)}
+
+function renderList(){
+  const list=$("list");list.textContent="";
+  $("count").textContent=ideas.length;
+  const shown=ideas.filter(i=>filter==="all"||i.cat===filter)
+    .sort((a,b)=>catIdx(a.cat)-catIdx(b.cat)||b.votes.length-a.votes.length||(b.ts||0)-(a.ts||0));
+  if(!shown.length){const d=document.createElement("div");d.className="empty";d.textContent=ideas.length?"No hay ideas de este tipo todavía.":"Aún no hay ideas de comida. ¡Sé el primero! 🍗";list.appendChild(d);return}
+  let last=null;
+  shown.forEach(i=>{
+    if(filter==="all"&&i.cat!==last){last=i.cat;const h=document.createElement("h2");h.textContent=catLabel[i.cat]||"Otros";list.appendChild(h)}
+    const mine=i.votes.includes(myId);
+    const el=document.createElement("div");el.className="idea";
+    const body=document.createElement("div");body.className="body";
+    const txt=document.createElement("div");txt.className="txt";txt.textContent=i.text;
+    const who=document.createElement("div");who.className="who";who.textContent="de "+(i.name||"alguien");
+    body.append(txt,who);
+    if(i.owner===myId){const del=document.createElement("button");del.className="del";del.textContent="Borrar";del.onclick=()=>delIdea(i.id);body.appendChild(del)}
+    const v=document.createElement("button");v.className="vote"+(mine?" on":"");
+    v.append("👍");const n=document.createElement("b");n.textContent=i.votes.length;v.appendChild(n);
+    v.onclick=()=>toggleVote(i,mine);
+    el.append(body,v);list.appendChild(el);
+  });
+}
+
+async function api(path,method,body){
+  const r=await fetch(DB_URL+"/"+path+".json",{method,headers:{"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body)});
+  if(!r.ok)throw new Error(r.status);
+  return r.json();
+}
+async function load(){
+  try{
+    const data=await api("ideas","GET")||{};
+    ideas=Object.entries(data).filter(([,v])=>v&&v.text).map(([id,v])=>({id,text:String(v.text),name:String(v.name||""),cat:v.cat,owner:v.owner,ts:v.ts||0,votes:Object.keys(v.votes||{})}));
+    renderList();
+  }catch(e){if(!ideas.length)msg("No se pudieron cargar las ideas. Revisa tu conexión.",true)}
+}
+async function toggleVote(i,mine){
+  // actualización inmediata en pantalla
+  if(mine)i.votes=i.votes.filter(x=>x!==myId);else i.votes.push(myId);renderList();
+  try{await(mine?api("ideas/"+i.id+"/votes/"+myId,"DELETE"):api("ideas/"+i.id+"/votes/"+myId,"PUT",true))}catch(e){}
+  load();
+}
+async function delIdea(id){ideas=ideas.filter(x=>x.id!==id);renderList();try{await api("ideas/"+id,"DELETE")}catch(e){}load()}
+function check(){addBtn.disabled=!(nameEl.value.trim()&&textEl.value.trim())}
+nameEl.oninput=textEl.oninput=check;
+addBtn.onclick=async()=>{
+  const name=nameEl.value.trim().slice(0,30),text=textEl.value.trim().slice(0,300);
+  if(!name||!text)return;
+  ls("nav_name",name);addBtn.disabled=true;
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  try{await api("ideas/"+id,"PUT",{text,name,cat:selCat,owner:myId,ts:Date.now(),votes:{[myId]:true}});textEl.value="";await load()}
+  catch(e){alert("No se pudo guardar. Inténtalo de nuevo.")}
+  check();
+};
+
+renderCats();renderFilters();check();
+if(!DB_URL){msg("Falta configurar la base de datos (ver README).",true)}
+else{load();setInterval(()=>{if(!document.hidden)load()},5000)}
+</script>
+</body>
+</html>
