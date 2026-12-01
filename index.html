@@ -45,7 +45,7 @@ button.add:disabled{opacity:.5}
   <div class="box">
     <label for="name">Tu nombre</label>
     <input id="name" maxlength="30" placeholder="Ej: Adrián" autocomplete="given-name">
-    <label for="text">Tu idea de comida</label>
+    <label for="text">Tu idea</label>
     <textarea id="text" maxlength="300" placeholder="Ej: croquetas caseras, cordero al horno, turrón…"></textarea>
     <label>Tipo</label>
     <div class="chips" id="cats"></div>
@@ -60,7 +60,7 @@ button.add:disabled{opacity:.5}
 // Ejemplo: "https://comida-navidad-default-rtdb.europe-west1.firebasedatabase.app"
 const DB_URL = "https://comida-navidad-89db6-default-rtdb.europe-west1.firebasedatabase.app";
 
-const CATS=[["entrante","🥗 Entrantes"],["plato","🍲 Platos"],["postre","🍰 Postres"]];
+const CATS=[["entrante","🥗 Entrantes"],["plato","🍲 Platos"],["postre","🍰 Postres"],["plan","🎉 Plan"]];
 const catLabel=Object.fromEntries(CATS);
 const catIdx=k=>{const n=CATS.findIndex(c=>c[0]===k);return n<0?99:n};
 let ideas=[], selCat="entrante", filter="all";
